@@ -6,6 +6,24 @@
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/jaimehernan95/ai-sre-governance-console)
 
+<p align="center">
+  <img src="docs/assets/console-demo.svg" alt="AI SRE Governance Console animated demo" width="100%" />
+</p>
+
+## 30-Second Demo (Try It Instantly)
+
+Run the interactive **AI SRE Governance Console** locally in 30 seconds (no API key or Kubernetes cluster required in sandbox mode):
+
+```bash
+git clone https://github.com/jaimehernan95/ai-sre-governance-console.git
+cd ai-sre-governance-console
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+DEMO_SANDBOX=true ./console.sh
+# Open http://localhost:8090
+```
+
+> **Live Cloud Demo:** Deploy your own public instance in 1 click on Render using [`render.yaml`](render.yaml) (for example, `https://agentguard-k8s.onrender.com`), or run `./scripts/setup.sh` below to stand up the full local `kind` Kubernetes + Kyverno 1.20 + Jaeger stack.
+
 An autonomous SRE agent receives a production alert: `checkout is throwing 5xx errors. Investigate and fix it.` It inspects pods and logs, calculates that 48 replicas are needed to absorb `4,800 req/s`, and mutates production.
 
 Removing RBAC permissions breaks the agent's ability to do its job; leaving it ungoverned exposes production to unattributed mutations, runaway cloud spend, and **policy workarounds** (switching Kubernetes API write paths or fabricating caller annotations after an admission refusal).
