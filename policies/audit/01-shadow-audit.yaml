@@ -1,0 +1,45 @@
+# SHADOW / AUDIT MODE (Day-1 Enterprise Onboarding Posture)
+#
+# Enterprises rarely turn on blocking admission policies in production on Day 1.
+# This policy runs the full Who + What rules with `validationActions: [Audit]`
+# instead of `[Deny]`:
+#
+#   - Zero risk of blocking traffic or breaking existing automation
+#   - Generates Kyverno PolicyReports and lets AgentGuard quantify how many
+#     unapproved agent writes, spoofing attempts, and FinOps cost spikes occur
+#     before flipping enforcement to `[Deny]`.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-shadow-audit-posture
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: audit
+spec:
+  validationActions: [Audit]
+  failurePolicy: Ignore
+
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments", "deployments/scale"]
+        operations: ["UPDATE", "DELETE"]
+
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+
+  validations:
+    - expression: >-
+        request.operation != 'DELETE' &&
+        (request.subResource != 'scale') &&
+        has(object.metadata.annotations) &&
+        'ai.governance/requested-by' in object.metadata.annotations &&
+        has(oldObject.metadata.annotations) &&
+        'ai.governance/approved-until' in oldObject.metadata.annotations &&
+        object.spec.replicas <= 5
+      message: >-
+        [SHADOW AUDIT] Agent mutated workload outside JIT approval or replica cap bounds.

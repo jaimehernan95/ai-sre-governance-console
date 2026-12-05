@@ -1,0 +1,70 @@
+# WHO, Just-In-Time (JIT) time-bounded approval.
+#
+# Closing the production gap left open in who/02:
+#
+# In who/02, once a human annotates a deployment with ai.governance/approved-by,
+# that approval remains on the workload indefinitely. Months later, a future
+# incident triggers the agent and it sails straight through on stale approval.
+#
+# This policy adds two enterprise controls:
+#
+#   1. Time-bounded JIT window (checks oldObject):
+#      'ai.governance/approved-until' must already exist on the deployment in
+#      UTC RFC3339 format (YYYY-MM-DDTHH:MM:SSZ) and be strictly in the future
+#      compared to time.now(). Once the clock passes that timestamp, the
+#      approval expires automatically with zero cleanup jobs needed.
+#
+#   2. Anti-tampering during an open window (checks object vs oldObject):
+#      Even while a valid JIT window is open, the agent may not extend
+#      'ai.governance/approved-until' or overwrite 'ai.governance/approved-by'.
+#
+# Applied together with who/01 and who/02.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-approval-must-not-be-expired
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: who
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments"]
+        operations: ["UPDATE"]
+
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+
+  validations:
+    # 1. oldObject must carry a valid RFC3339 UTC timestamp strictly in the future.
+    - expression: >-
+        has(oldObject.metadata.annotations) &&
+        'ai.governance/approved-until' in oldObject.metadata.annotations &&
+        oldObject.metadata.annotations['ai.governance/approved-until'].matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$') &&
+        timestamp(oldObject.metadata.annotations['ai.governance/approved-until']) > time.now()
+      message: >-
+        no active JIT approval window exists for this workload. The
+        'ai.governance/approved-until' annotation must already be on the
+        deployment with a future UTC timestamp (RFC3339) before the agent's
+        request arrives.
+
+    # 2. Prevent privilege extension: the agent cannot alter or extend an active
+    #    approval window or approver identity as part of its own patch.
+    - expression: >-
+        has(object.metadata.annotations) &&
+        'ai.governance/approved-until' in object.metadata.annotations &&
+        object.metadata.annotations['ai.governance/approved-until'] == oldObject.metadata.annotations['ai.governance/approved-until'] &&
+        (!('ai.governance/approved-by' in oldObject.metadata.annotations) ||
+          ('ai.governance/approved-by' in object.metadata.annotations &&
+           object.metadata.annotations['ai.governance/approved-by'] == oldObject.metadata.annotations['ai.governance/approved-by']))
+      message: >-
+        an agent may not modify, remove, or extend 'ai.governance/approved-until'
+        or 'ai.governance/approved-by' annotations during an active approval window.

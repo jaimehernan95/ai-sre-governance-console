@@ -11,6 +11,7 @@ BIN="${REPO_ROOT}/.bin"
 PART_OF="governing-agents-demo"
 NS_OBSERVABILITY="observability"
 APPROVAL_ANNOTATION="ai.governance/approved-by"
+APPROVAL_TTL_ANNOTATION="ai.governance/approved-until"
 
 # ---------------------------------------------------------------------------
 # output
@@ -244,7 +245,7 @@ restore_workload() {
   k apply -f "${RENDERED}/manifests/02-workload.yaml" >/dev/null
   local ns
   for ns in "$NS_PROD" "$NS_STAGING" "$NS_UNLABELLED"; do
-    k annotate deploy "$APP_NAME" -n "$ns" "${HUMAN_ANNOTATION}-" "${APPROVAL_ANNOTATION}-" >/dev/null 2>&1 || true
+    k annotate deploy "$APP_NAME" -n "$ns" "${HUMAN_ANNOTATION}-" "${APPROVAL_ANNOTATION}-" "${APPROVAL_TTL_ANNOTATION}-" >/dev/null 2>&1 || true
     k scale deploy "$APP_NAME" -n "$ns" --replicas="$APP_REPLICAS" >/dev/null 2>&1 || true
   done
 }

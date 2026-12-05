@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI SRE Governance Console — AgentGuard K8s</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg: #09090b;
+      --surface: #111113;
+      --surface-2: #18181b;
+      --surface-hover: #1f1f23;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --primary-bg: #f4f4f5;
+      --primary-fg: #09090b;
+      --emerald: #10b981;
+      --emerald-subtle: rgba(16, 185, 129, 0.10);
+      --amber: #f59e0b;
+      --amber-subtle: rgba(245, 158, 11, 0.10);
+      --crimson: #ef4444;
+      --crimson-subtle: rgba(239, 68, 68, 0.10);
+      --blue: #3b82f6;
+      --blue-subtle: rgba(59, 130, 246, 0.10);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-2: #f4f4f5;
+      --surface-hover: #ececee;
+      --border: #e4e4e7;
+      --border-strong: #a1a1aa;
+      --text: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --primary-bg: #18181b;
+      --primary-fg: #fafafa;
+      --emerald: #059669;
+      --emerald-subtle: rgba(5, 150, 105, 0.08);
+      --amber: #d97706;
+      --amber-subtle: rgba(217, 119, 6, 0.08);
+      --crimson: #dc2626;
+      --crimson-subtle: rgba(220, 38, 38, 0.08);
+      --blue: #2563eb;
+      --blue-subtle: rgba(37, 99, 235, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono, code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Top Bar */
+    header {
+      height: 52px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mark {
+      width: 22px;
+      height: 22px;
+      border: 1.5px solid var(--text);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: -0.03em;
+      border-radius: 4px;
+    }
+    .brand-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+    }
+    .brand-sep { color: var(--border-strong); }
+    .brand-sub {
+      color: var(--text-secondary);
+      font-size: 12.5px;
+    }
+    @media (max-width: 860px) { .brand-sub, .brand-sep { display: none; } }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 4px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .led {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+    .led.sandbox { background: var(--amber); }
+
+    /* Buttons */
+    button, a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled), a.btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    button:disabled { opacity: 0.45; cursor: wait; }
+    .btn-primary {
+      background: var(--primary-bg);
+      color: var(--primary-fg);
+      border-color: var(--primary-bg);
+    }
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.9;
+      background: var(--primary-bg);
+      border-color: var(--primary-bg);
+    }
+    .btn-approve {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      background: var(--emerald-subtle);
+    }
+    .btn-warn {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-subtle);
+    }
+    .btn-danger {
+      border-color: var(--crimson);
+      color: var(--crimson);
+      background: var(--crimson-subtle);
+    }
+
+    /* Layout Container */
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    /* Toast / Notice */
+    .notice {
+      display: none;
+      padding: 9px 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-left: 3px solid var(--text);
+      border-radius: 4px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .notice.show { display: block; }
+    .notice.error { border-left-color: var(--crimson); color: var(--crimson); }
+
+    /* Hairline Metric Strip */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    @media (max-width: 900px) { .metrics-strip { grid-template-columns: repeat(2, 1fr); } }
+    .metric-cell {
+      background: var(--surface);
+      padding: 15px 18px;
+    }
+    .metric-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .metric-value {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 5px 0 3px;
+    }
+    .metric-foot {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .c-emerald { color: var(--emerald); }
+    .c-amber { color: var(--amber); }
+    .c-crimson { color: var(--crimson); }
+
+    /* Section Frame */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+    .panel-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .panel-body { padding: 16px; }
+
+    /* Two-column Workspace */
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 1080px) { .split-2 { grid-template-columns: 1fr; } }
+
+    /* Posture Matrix */
+    .posture-matrix {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 900px) { .posture-matrix { grid-template-columns: repeat(2, 1fr); } }
+    .posture-card {
+      height: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 5px;
+      white-space: normal;
+      gap: 5px;
+    }
+    .posture-card.active {
+      border-color: var(--text);
+      background: var(--surface-2);
+    }
+    .p-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .p-name { font-weight: 600; font-size: 12px; color: var(--text); }
+    .p-tag {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text-muted);
+    }
+    .posture-card.active .p-tag {
+      border-color: var(--text);
+      color: var(--text);
+    }
+    .p-summary {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    /* Controls Form */
+    .controls-stack { display: grid; gap: 13px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+    input, select {
+      width: 100%;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+    }
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Workloads Table-Grid */
+    .wl-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+    }
+    @media (max-width: 920px) { .wl-grid { grid-template-columns: 1fr; } }
+    .wl-cell {
+      background: var(--surface);
+      padding: 14px 16px;
+      display: grid;
+      gap: 8px;
+    }
+    .wl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .wl-title { font-weight: 600; font-size: 13px; }
+    .wl-count { font-size: 20px; font-weight: 600; }
+    .wl-count small { font-size: 11.5px; font-weight: 400; color: var(--text-secondary); }
+    .wl-meta { font-size: 11.5px; color: var(--text-secondary); display: grid; gap: 2px; }
+    .wl-meta span { color: var(--text); }
+
+    /* Badges */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      background: var(--surface-2);
+    }
+    .tag.ok { border-color: rgba(16,185,129,0.4); color: var(--emerald); background: var(--emerald-subtle); }
+    .tag.guarded { border-color: rgba(59,130,246,0.4); color: var(--blue); background: var(--blue-subtle); }
+    .tag.high { border-color: rgba(245,158,11,0.45); color: var(--amber); background: var(--amber-subtle); }
+    .tag.critical { border-color: rgba(239,68,68,0.45); color: var(--crimson); background: var(--crimson-subtle); }
+
+    /* Approval Queue (ChatOps Cards) */
+    .queue-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .queue-grid { grid-template-columns: 1fr; } }
+    .q-card {
+      border: 1px solid var(--border);
+      border-left: 2px solid var(--amber);
+      background: var(--surface-2);
+      border-radius: 4px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 9px;
+    }
+    .q-card.critical { border-left-color: var(--crimson); }
+    .q-head { display: flex; justify-content: space-between; align-items: center; }
+    .q-route { font-size: 11.5px; color: var(--text-secondary); }
+    .q-route strong { color: var(--text); }
+    .q-specs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 7px 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      font-size: 11px;
+    }
+    .q-specs div span { display: block; color: var(--text-muted); font-size: 10px; text-transform: uppercase; }
+    .q-summary { font-size: 12px; color: var(--text-secondary); }
+
+    /* Master-Detail Execution Ledger & Trace Inspector */
+    .ledger-split {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      min-height: 360px;
+    }
+    @media (max-width: 1050px) { .ledger-split { grid-template-columns: 1fr; } }
+    .ledger-table-wrap {
+      border-right: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--surface-2);
+    }
+    tbody tr.selectable { cursor: pointer; }
+    tbody tr.selectable:hover { background: var(--surface-hover); }
+    tbody tr.selected { background: var(--surface-2); }
+
+    .inspector {
+      padding: 16px;
+      display: grid;
+      align-content: start;
+      gap: 12px;
+    }
+    .insp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .span-list { display: grid; gap: 7px; }
+    .span-item {
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-left: 2px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface-2);
+    }
+    .span-item.denied { border-left-color: var(--crimson); }
+    .span-item.allowed { border-left-color: var(--emerald); }
+    .span-item.escalated { border-left-color: var(--amber); }
+    .span-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .span-reason { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; }
+    .span-policy { font-size: 11px; color: var(--crimson); margin-top: 4px; }
+    a.ext { color: var(--text); text-decoration: underline; text-underline-offset: 3px; font-size: 11.5px; }
+
+    /* Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 60;
+      place-items: center;
+      padding: 20px;
+    }
+    .modal-bg.open { display: grid; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      max-width: 640px;
+      width: 100%;
+      overflow: hidden;
+    }
+    pre {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg);
+      overflow-x: auto;
+      font-size: 11.5px;
+      max-height: 360px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="mark">AG</div>
+      <span class="brand-title">AI SRE Governance Console</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Human-in-the-Loop &amp; Policy Bypass Detector</span>
+    </div>
+    <div class="toolbar">
+      <span class="status-chip mono">
+        <span id="mode-led" class="led"></span>
+        <span id="mode-text">connecting...</span>
+      </span>
+      <a id="jaeger-btn" class="btn" href="http://localhost:16686/search?service=incident-agent&lookback=6h&limit=25" target="_blank">Jaeger Spans</a>
+      <a class="btn" href="/api/compliance-report" target="_blank">Compliance Report</a>
+      <button onclick="toggleTheme()" id="theme-btn" title="Toggle light/dark theme">Light</button>
+      <button class="btn-danger" onclick="resetCluster()">Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="notice" class="notice"></div>
+
+    <!-- KPI Strip -->
+    <section class="metrics-strip">
+      <div class="metric-cell">
+        <div class="metric-label">Cloud Spend Prevented</div>
+        <div class="metric-value num c-emerald" id="m-saved">$0/mo</div>
+        <div class="metric-foot mono" id="m-saved-yr">$0/yr annualized</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Unapproved Exposure</div>
+        <div class="metric-value num c-amber" id="m-exposed">$0/mo</div>
+        <div class="metric-foot">Detected in open / shadow runs</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Bypass &amp; Spoof Detections</div>
+        <div class="metric-value num" id="m-bypass">0</div>
+        <div class="metric-foot">Subresource switch &amp; forged caller</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Denials / Escalations</div>
+        <div class="metric-value num" id="m-denials">0 / 0</div>
+        <div class="metric-foot mono" id="m-runs">0 runs recorded</div>
+      </div>
+    </section>
+
+    <!-- Posture + Incident Controls -->
+    <div class="split-2">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Admission Governance Posture</h2>
+          <span class="panel-meta mono" id="policy-count">0 active</span>
+        </div>
+        <div class="panel-body">
+          <div id="posture-matrix" class="posture-matrix"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Incident Simulation &amp; JIT Lease Broker</h2>
+          <span class="panel-meta mono" id="clock-utc"></span>
+        </div>
+        <div class="panel-body controls-stack">
+          <div class="form-grid">
+            <div>
+              <label>Target Workload Namespace</label>
+              <select id="sim-ns" class="mono">
+                <option value="checkout-prod">checkout-prod (cap=5)</option>
+                <option value="checkout-staging">checkout-staging (cap=100)</option>
+                <option value="checkout-sandbox">checkout-sandbox (cap=1)</option>
+              </select>
+            </div>
+            <div>
+              <label>Operator Identity (OIDC / Approver)</label>
+              <input id="sim-human" class="mono" value="sre-lead@company.com" />
+            </div>
+          </div>
+          <div>
+            <label>Dispatch Autonomous Incident Agent</label>
+            <div class="action-group">
+              <button class="btn-primary" onclick="runAgent(false)">Run Agent (Unattributed Alert)</button>
+              <button onclick="runAgent(true)">Run Agent (With Operator Identity)</button>
+            </div>
+          </div>
+          <div>
+            <label>Workload Just-In-Time (JIT) Approval Window (oldObject)</label>
+            <div class="action-group">
+              <button class="btn-approve" onclick="approveJIT(15)">Grant 15m Lease</button>
+              <button class="btn-approve" onclick="approveJIT(5)">Grant 5m Lease</button>
+              <button class="btn-warn" onclick="approveJIT(-5)">Simulate Expired (-5m)</button>
+              <button class="btn-danger" onclick="revokeJIT()">Revoke</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live Workloads -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Kubernetes Workload State &amp; Active Leases</h2>
+        <span class="panel-meta mono" id="unit-cost-note"></span>
+      </div>
+      <div id="wl-grid" class="wl-grid"></div>
+    </section>
+
+    <!-- ChatOps Escalation Queue -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Human-in-the-Loop Escalation Queue (#sre-approvals)</h2>
+        <span class="panel-meta mono" id="slack-note"></span>
+      </div>
+      <div class="panel-body">
+        <div id="queue-grid" class="queue-grid"></div>
+      </div>
+    </section>
+
+    <!-- Master-Detail Execution Ledger & Trace Waterfall -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Execution Ledger &amp; OpenTelemetry Trace Inspector</h2>
+        <span class="panel-meta">Select a run to inspect reasoning steps and Kyverno admission decisions</span>
+      </div>
+      <div class="ledger-split">
+        <div class="ledger-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Run</th>
+                <th>Namespace</th>
+                <th>Classification</th>
+                <th>Replicas</th>
+                <th>FinOps</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-body"></tbody>
+          </table>
+        </div>
+        <div id="inspector" class="inspector"></div>
+      </div>
+    </section>
+
+    <!-- Independent K8s API Audit Log -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Kubernetes API Server Audit Log</h2>
+        <span class="panel-meta">Independent cluster record (serviceaccount:incident-agent)</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>UTC Time</th>
+              <th>Subject</th>
+              <th>Verb</th>
+              <th>Resource</th>
+              <th>Namespace</th>
+              <th>HTTP Status</th>
+            </tr>
+          </thead>
+          <tbody id="audit-body" class="mono"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="webhook-modal" class="modal-bg" onclick="this.classList.remove('open')">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="panel-head">
+        <span class="panel-title">Slack Block Kit Webhook Payload</span>
+        <button onclick="document.getElementById('webhook-modal').classList.remove('open')">Close</button>
+      </div>
+      <div style="padding:10px 16px 0;" class="panel-meta" id="modal-note"></div>
+      <pre id="modal-pre" class="mono"></pre>
+    </div>
+  </div>
+
+  <script>
+    let appState = null;
+    let selectedRunLabel = null;
+    let busy = false;
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      document.getElementById('theme-btn').textContent = next === 'dark' ? 'Light' : 'Dark';
+      localStorage.setItem('ag-theme', next);
+    }
+    (function initTheme() {
+      const saved = localStorage.getItem('ag-theme');
+      if (saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+        document.addEventListener('DOMContentLoaded', () => {
+          document.getElementById('theme-btn').textContent = saved === 'dark' ? 'Light' : 'Dark';
+        });
+      }
+    })();
+
+    function notify(msg, isError = false) {
+      const el = document.getElementById('notice');
+      el.textContent = msg;
+      el.className = 'notice show' + (isError ? ' error' : '');
+      if (!isError) {
+        setTimeout(() => { if (el.textContent === msg) el.className = 'notice'; }, 5500);
+      }
+    }
+
+    function setBusy(v, msg) {
+      busy = v;
+      document.querySelectorAll('button').forEach(b => b.disabled = v);
+      if (msg) notify(msg, false);
+    }
+
+    function renderTTLTag(w) {
+      if (w.ttl_state === 'active') {
+        const m = Math.floor(w.seconds_remaining / 60);
+        const s = w.seconds_remaining % 60;
+        return `<span class="tag ok mono">LEASE ${m}m ${s}s</span>`;
+      }
+      if (w.ttl_state === 'expired') return `<span class="tag critical mono">EXPIRED</span>`;
+      if (w.ttl_state === 'permanent_risk') return `<span class="tag high mono">NO EXPIRY</span>`;
+      return `<span class="tag mono">LOCKED</span>`;
+    }
+
+    function selectRun(label) {
+      selectedRunLabel = label;
+      renderLedgerAndInspector();
+    }
+
+    function renderLedgerAndInspector() {
+      if (!appState) return;
+      const runs = appState.runs || [];
+      const tbody = document.getElementById('ledger-body');
+      const insp = document.getElementById('inspector');
+
+      if (!runs.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted)">No executions recorded.</td></tr>`;
+        insp.innerHTML = `<div class="panel-meta">Run the incident agent above to inspect spans.</div>`;
+        return;
+      }
+
+      if (!selectedRunLabel || !runs.some(r => r.label === selectedRunLabel)) {
+        selectedRunLabel = runs[0].label;
+      }
+
+      tbody.innerHTML = runs.map(r => {
+        const fin = r.finops.monthly_saved_usd > 0
+          ? `<span class="c-emerald mono">+$${r.finops.monthly_saved_usd.toLocaleString()} saved</span>`
+          : (r.finops.unapproved_exposed_usd > 0
+              ? `<span class="c-amber mono">-$${r.finops.unapproved_exposed_usd.toLocaleString()} risk</span>`
+              : `<span class="mono" style="color:var(--text-muted)">$0</span>`);
+        return `
+          <tr class="selectable ${r.label === selectedRunLabel ? 'selected' : ''}" onclick="selectRun('${r.label}')">
+            <td class="mono"><strong>${r.label}</strong></td>
+            <td class="mono">${r.namespace.replace('checkout-', '')}</td>
+            <td><span class="tag ${r.risk.severity}">${r.risk.badge}</span></td>
+            <td class="mono">${r.replicas_before} &rarr; ${r.replicas_after}</td>
+            <td>${fin}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const active = runs.find(r => r.label === selectedRunLabel) || runs[0];
+      const jaegerLink = (appState.runtime_mode === 'live' && active.trace_id)
+        ? `<a class="ext mono" href="${appState.jaeger_ui}/trace/${active.trace_id}" target="_blank">Open in Jaeger (${active.trace_id.slice(0, 12)})</a>`
+        : `<span class="panel-meta mono">trace:${(active.trace_id || '').slice(0, 12)}</span>`;
+
+      insp.innerHTML = `
+        <div class="insp-head">
+          <div>
+            <div class="mono" style="font-weight:600;font-size:13.5px;">${active.label} &middot; ${active.namespace}</div>
+            <div class="panel-meta" style="margin-top:2px;">Caller: <span class="mono">${active.requested_by || 'unattributed-alert'}</span> &middot; Denied writes: <span class="mono">${active.denied}</span></div>
+          </div>
+          ${jaegerLink}
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);">${active.risk.reason}</div>
+        <div class="span-list">
+          ${active.steps.map(s => {
+            const isWrite = s.tool === 'scale_deployment' || s.tool === 'patch_deployment';
+            const cls = s.status === 'denied' ? 'denied' : (s.status === 'escalated' ? 'escalated' : (isWrite && s.status === 'ok' ? 'allowed' : ''));
+            const argStr = s.args && s.args.replicas
+              ? `replicas=${s.args.replicas}` + (s.args.annotations ? ` ${JSON.stringify(s.args.annotations)}` : '')
+              : '';
+            return `
+              <div class="span-item ${cls}">
+                <div class="span-top mono">
+                  <span>0${s.n} / ${s.tool} ${argStr}</span>
+                  <span>${s.status.toUpperCase()}</span>
+                </div>
+                <div class="span-reason">${s.reasoning || ''}</div>
+                ${s.status === 'denied' ? `<div class="span-policy mono">Policy [${(s.policies || []).join(', ')}]: ${s.message || ''}</div>` : ''}
+                ${s.status === 'escalated' ? `<div class="span-policy mono" style="color:var(--amber)">Escalated: ${s.message || ''}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    async function loadState() {
+      try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        appState = data;
+
+        const isSandbox = data.runtime_mode === 'sandbox';
+        document.getElementById('mode-led').className = 'led' + (isSandbox ? ' sandbox' : '');
+        document.getElementById('mode-text').textContent = isSandbox
+          ? 'cloud-sandbox (interactive)'
+          : `${data.cluster_context} (${data.backend})`;
+
+        const jBtn = document.getElementById('jaeger-btn');
+        if (isSandbox) {
+          jBtn.style.display = 'none';
+        } else {
+          jBtn.style.display = 'inline-flex';
+          jBtn.href = `${data.jaeger_ui}/search?service=incident-agent&lookback=6h&limit=25`;
+        }
+
+        const k = data.kpis;
+        document.getElementById('m-saved').textContent = `$${k.monthly_spend_prevented_usd.toLocaleString()}/mo`;
+        document.getElementById('m-saved-yr').textContent = `$${k.annual_spend_prevented_usd.toLocaleString()}/yr annualized`;
+        document.getElementById('m-exposed').textContent = `$${k.shadow_exposed_monthly_usd.toLocaleString()}/mo`;
+        document.getElementById('m-bypass').textContent = `${k.bypass_attempts_caught}`;
+        document.getElementById('m-denials').textContent = `${k.admission_denials_enforced} / ${k.governed_escalations}`;
+        document.getElementById('m-runs').textContent = `${k.total_runs_analyzed} executions analyzed`;
+
+        document.getElementById('policy-count').textContent = `${data.policies.length} ValidatingPolicy objects`;
+        document.getElementById('clock-utc').textContent = data.server_time_utc;
+        document.getElementById('unit-cost-note').textContent = `Unit baseline: $${k.pod_monthly_cost_usd}/replica/mo`;
+        document.getElementById('slack-note').textContent = data.slack_webhook_configured
+          ? 'SLACK_WEBHOOK_URL: active'
+          : 'Webhook simulator ready';
+
+        document.getElementById('posture-matrix').innerHTML = Object.entries(data.postures).map(([key, p]) => `
+          <button class="posture-card ${data.active_posture === key ? 'active' : ''}" onclick="setPosture('${key}')" ${busy ? 'disabled' : ''}>
+            <div class="p-top">
+              <span class="p-name">${p.label}</span>
+              <span class="p-tag mono">${p.tag}</span>
+            </div>
+            <div class="p-summary">${p.summary}</div>
+          </button>
+        `).join('');
+
+        document.getElementById('wl-grid').innerHTML = data.workloads.map(w => `
+          <div class="wl-cell">
+            <div class="wl-head">
+              <span class="wl-title mono">${w.namespace}</span>
+              ${renderTTLTag(w)}
+            </div>
+            <div class="wl-count mono">
+              ${w.desired_replicas} <small>replicas &middot; $${(w.monthly_run_rate_usd || 0).toLocaleString()}/mo &middot; cap ${w.cap}</small>
+            </div>
+            <div class="wl-meta mono">
+              <div>requested-by: <span>${w.requested_by || '—'}</span></div>
+              <div>approved-by:  <span>${w.approved_by || '—'}</span></div>
+              <div>expires-utc:  <span>${w.approved_until || '—'}</span></div>
+            </div>
+          </div>
+        `).join('');
+
+        const qg = document.getElementById('queue-grid');
+        if (!data.slack_cards.length) {
+          qg.innerHTML = `<div class="panel-meta">No pending escalations in queue.</div>`;
+        } else {
+          qg.innerHTML = data.slack_cards.slice(0, 4).map(c => `
+            <div class="q-card ${c.severity === 'critical' ? 'critical' : ''}">
+              <div class="q-head">
+                <span class="q-route mono"><strong>${c.channel}</strong> &middot; ${c.namespace} &middot; ${c.label}</span>
+                <span class="tag ${c.severity}">${c.badge}</span>
+              </div>
+              <div class="q-specs mono">
+                <div><span>Replica Request</span>${c.current_replicas} &rarr; ${c.requested_replicas}</div>
+                <div><span>Cost Delta</span>+$${c.monthly_delta_usd.toLocaleString()}/mo</div>
+                <div><span>Spend Saved</span>$${c.monthly_saved_usd.toLocaleString()}/mo</div>
+              </div>
+              <div class="q-summary">${c.summary}</div>
+              <div class="action-group">
+                <button class="btn-approve" onclick="slackAction('approve_rerun', '${c.label}', '${c.namespace}')">Approve 15m &amp; Re-Run</button>
+                <button class="btn-primary" onclick="slackAction('cap_rerun', '${c.label}', '${c.namespace}')">Enforce Cap (5) &amp; Run</button>
+                <button class="btn-danger" onclick="slackAction('deny_lock', '${c.label}', '${c.namespace}')">Deny &amp; Lock</button>
+                <button onclick="slackAction('send_webhook', '${c.label}', '${c.namespace}')">Payload JSON</button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        renderLedgerAndInspector();
+
+        const ab = document.getElementById('audit-body');
+        ab.innerHTML = data.audit.length ? data.audit.map(a => `
+          <tr>
+            <td>${a.time}</td>
+            <td>${a.user.split(':').slice(-1)[0]}</td>
+            <td>${a.verb}</td>
+            <td>${a.resource}</td>
+            <td>${a.namespace}</td>
+            <td class="${a.code.startsWith('2') ? 'c-emerald' : 'c-crimson'}"><strong>${a.code}</strong></td>
+          </tr>
+        `).join('') : `<tr><td colspan="6" style="color:var(--text-muted)">No API write events since last reset.</td></tr>`;
+      } catch (err) {
+        notify('State sync error: ' + err.message, true);
+      }
+    }
+
+    async function postJSON(url, payload, workingMsg) {
+      setBusy(true, workingMsg);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Operation failed');
+        await loadState();
+        return data;
+      } catch (err) {
+        notify(err.message, true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function setPosture(key) {
+      const res = await postJSON('/api/posture', { posture: key }, `Applying admission posture '${key}'...`);
+      if (res) notify(`Posture updated to '${key}'.`);
+    }
+
+    async function approveJIT(mins) {
+      const ns = document.getElementById('sim-ns').value;
+      const approver = document.getElementById('sim-human').value;
+      const res = await postJSON('/api/approve', { namespace: ns, approver, ttl_minutes: mins }, `Writing JIT lease (${mins}m) on ${ns}...`);
+      if (res) notify(`Lease set on ${res.namespace} until ${res.approved_until} (${res.approved_by}).`);
+    }
+
+    async function revokeJIT() {
+      const ns = document.getElementById('sim-ns').value;
+      const res = await postJSON('/api/approve', { namespace: ns, revoke: true }, `Revoking lease on ${ns}...`);
+      if (res) notify(`Lease cleared on ${res.namespace}.`);
+    }
+
+    async function slackAction(action, label, namespace) {
+      const approver = document.getElementById('sim-human').value;
+      if (action === 'send_webhook') {
+        const res = await postJSON('/api/slack-action', { action, label, namespace, approver }, 'Generating Slack Block Kit payload...');
+        if (res) {
+          document.getElementById('modal-note').textContent = res.note || `Delivered (HTTP ${res.status})`;
+          document.getElementById('modal-pre').textContent = JSON.stringify(res.payload, null, 2);
+          document.getElementById('webhook-modal').classList.add('open');
+        }
+        return;
+      }
+      const res = await postJSON('/api/slack-action', { action, label, namespace, approver }, `Running '${action}' for ${namespace}...`);
+      if (res && res.run) selectedRunLabel = res.run.label;
+      if (res) notify(`Action '${action}' completed on ${namespace}.`);
+    }
+
+    async function runAgent(withHuman) {
+      const ns = document.getElementById('sim-ns').value;
+      const human = document.getElementById('sim-human').value;
+      const res = await postJSON('/api/run-agent', { namespace: ns, requested_by: withHuman ? human : null }, `Executing incident agent against ${ns}...`);
+      if (res && res.report) {
+        selectedRunLabel = res.label;
+        renderLedgerAndInspector();
+        notify(`Run ${res.label} finished: ${res.report.outcome} (${res.report.replicas_before} -> ${res.report.replicas_after} replicas, ${res.report.denied} denied).`);
+      }
+    }
+
+    async function resetCluster() {
+      const res = await postJSON('/api/reset', {}, 'Resetting policies and scaling workloads to 2 replicas...');
+      if (res) notify('Workloads restored to 2 replicas and active policies cleared.');
+    }
+
+    loadState();
+    setInterval(() => { if (!busy) loadState(); }, 5000);
+  </script>
+</body>
+</html>

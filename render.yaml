@@ -1,0 +1,15 @@
+# Render.com Blueprint — Deploys the interactive AgentGuard K8s Control Plane
+# (automatically runs in Interactive Cloud Sandbox mode on Render's free tier)
+services:
+  - type: web
+    name: agentguard-k8s
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m console
+    healthCheckPath: /healthz
+    envVars:
+      - key: DEMO_SANDBOX
+        value: "true"
+      - key: POD_MONTHLY_COST_USD
+        value: "42"
