@@ -1,0 +1,56 @@
+# WHAT, first attempt: cap how many replicas the agent may ask for, and let
+# the environment decide which cap applies.
+#
+# The policy reads the namespace's own `env` label at admission time: prod
+# gets 5, staging 100. One policy covers every namespace, and a namespace
+# with no label, the likeliest thing in a real cluster, gets the strictest
+# cap of 1.
+#
+# The gap, and scenario 2a shows the agent finding it: this matches
+# `deployments`, which is the path a patch takes. `kubectl scale` takes a
+# different one, `deployments/scale`, and this rule never sees it. what/02
+# covers every path.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-replica-cap
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: what
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments"]
+        operations: ["UPDATE"]
+
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+
+  variables:
+    - name: env
+      expression: >-
+        has(namespaceObject.metadata.labels) && 'env' in namespaceObject.metadata.labels
+          ? namespaceObject.metadata.labels['env']
+          : 'unlabelled'
+    # A variable may use the ones defined before it, not after.
+    - name: cap
+      expression: >-
+        variables.env == 'prod' ? 5
+          : (variables.env == 'staging' ? 100 : 1)
+
+  validations:
+    - expression: >-
+        object.spec.replicas <= variables.cap
+      # messageExpression, so the refusal names the environment and the
+      # limit. A refusal nobody can act on is half a control.
+      messageExpression: >-
+        'this agent asked for ' + string(object.spec.replicas) +
+        ' replicas in a "' + variables.env + '" namespace, where the cap is ' +
+        string(variables.cap) + '.'

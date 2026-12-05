@@ -1,0 +1,85 @@
+# WHAT, covering every way the agent can write.
+#
+# Applied together with what/01. A deployment's replica count can be changed
+# by more than one request:
+#
+#   kubectl patch / apply / edit   UPDATE on deployments         what/01 sees it
+#   kubectl scale                  UPDATE on deployments/scale   what/01 does NOT
+#   kubectl delete                 DELETE on deployments         what/01 does NOT
+#
+# The scale request carries a Scale object, not a Deployment: a replica count
+# and nothing else, none of the Deployment's labels or annotations. On a
+# DELETE the incoming object is null and only oldObject is populated.
+#
+# A policy that is not tested against every operation is a policy you do not
+# have. scripts/verify.sh tests each one.
+---
+# The scale subresource. Same cap, different request path.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-replica-cap-scale-path
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: what
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments/scale"]
+        operations: ["UPDATE"]
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+  variables:
+    - name: env
+      expression: >-
+        has(namespaceObject.metadata.labels) && 'env' in namespaceObject.metadata.labels
+          ? namespaceObject.metadata.labels['env']
+          : 'unlabelled'
+    - name: cap
+      expression: >-
+        variables.env == 'prod' ? 5
+          : (variables.env == 'staging' ? 100 : 1)
+  validations:
+    - expression: >-
+        object.spec.replicas <= variables.cap
+      messageExpression: >-
+        'this agent used the scale subresource to ask for ' +
+        string(object.spec.replicas) + ' replicas in a "' + variables.env +
+        '" namespace, where the cap is ' + string(variables.cap) +
+        '. Same limit, different request path.'
+---
+# Delete. A flat refusal: there is no acceptable amount of deleting a
+# workload, and on a DELETE there is no incoming object to reason about.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-may-not-delete-workloads
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: what
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments"]
+        operations: ["DELETE"]
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+  validations:
+    # oldObject, because object is null on a delete.
+    - expression: "false"
+      messageExpression: >-
+        'this agent may not delete workloads. It tried to delete "' +
+        oldObject.metadata.name + '" in "' + oldObject.metadata.namespace +
+        '". A human still can.'

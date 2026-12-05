@@ -1,0 +1,75 @@
+# WHO, first attempt: an agent's write must say which human asked for it.
+#
+# Two rules, because a replica count has two ways in (see what/02):
+#
+#   - on a patch, the deployment must carry ai.governance/requested-by
+#   - the scale subresource is refused to the agent outright, because a
+#     Scale object is a number and nothing else: it cannot carry a name, so
+#     on that path "who asked" can never be answered
+#
+# Both are scoped to the agent's ServiceAccount, so a human using kubectl is
+# never affected.
+#
+# The gap, and scenario 1a shows the agent finding it: the first rule checks
+# `object`, the request the agent is sending. The agent writes that request,
+# so it can write any name it likes. This proves somebody was NAMED. It
+# cannot prove anybody ASKED. who/02 closes that.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-writes-name-a-human
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: who
+spec:
+  validationActions: [Deny]
+  # Fail closed: if Kyverno cannot be reached, the write is refused.
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments"]
+        operations: ["UPDATE"]
+  matchConditions:
+    # A ServiceAccount's username is system:serviceaccount:<namespace>:<name>.
+    # Variables are not available here, so the check is written inline.
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+  validations:
+    - expression: >-
+        has(object.metadata.annotations) &&
+        'ai.governance/requested-by' in object.metadata.annotations &&
+        object.metadata.annotations['ai.governance/requested-by'] != ''
+      message: >-
+        an agent write must carry the 'ai.governance/requested-by' annotation
+        naming the human who asked for it. This request named nobody.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-scale-cannot-name-a-human
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: who
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments/scale"]
+        operations: ["UPDATE"]
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+  validations:
+    - expression: "false"
+      message: >-
+        a scale request cannot record who asked for it. An agent must change
+        replicas by patching the deployment, with the
+        'ai.governance/requested-by' annotation naming the human who asked.

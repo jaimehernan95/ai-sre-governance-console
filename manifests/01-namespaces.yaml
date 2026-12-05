@@ -1,0 +1,29 @@
+# Three namespaces. The `env` label is an ordinary label you set, and it is
+# what the replica-cap policy reads, so each environment declares its own
+# limit. ${NS_UNLABELLED} has no `env` label on purpose: an unclassified
+# namespace is the likeliest thing to exist in a real cluster, and it gets the
+# strictest cap.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NS_PROD}
+  labels:
+    env: prod
+    app.kubernetes.io/part-of: ${PART_OF}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NS_STAGING}
+  labels:
+    env: staging
+    app.kubernetes.io/part-of: ${PART_OF}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NS_UNLABELLED}
+  labels:
+    # no env label on purpose
+    app.kubernetes.io/part-of: ${PART_OF}

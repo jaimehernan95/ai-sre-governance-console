@@ -1,0 +1,8 @@
+# Pinned on purpose. An unpinned demo repo breaks a few months after it is
+# written, usually in front of an audience.
+#
+# Tracing is the only runtime dependency. Everything else in this repo is the
+# Python standard library, kubectl and YAML.
+opentelemetry-api==1.39.0
+opentelemetry-sdk==1.39.0
+opentelemetry-exporter-otlp-proto-http==1.39.0

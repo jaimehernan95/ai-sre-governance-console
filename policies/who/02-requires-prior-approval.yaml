@@ -1,0 +1,51 @@
+# WHO, the version the agent cannot satisfy by itself.
+#
+# who/01 checks `object`: what the agent is asking for. The agent controls
+# that completely, which is how it got through in scenario 1a.
+#
+# This checks `oldObject`: the deployment as it stood BEFORE this request.
+# The agent cannot put an approval there and use it in the same request, and
+# without an approval already present every write it attempts is refused,
+# including a write that only adds the approval. A human has to put it there
+# first:
+#
+#   kubectl annotate deploy checkout -n checkout-prod ai.governance/approved-by=<you>
+#
+# It is only as trustworthy as the set of identities allowed to write that
+# annotation, so in a real cluster you would restrict that too. But the agent
+# acting alone cannot get past it.
+#
+# Applied together with who/01, which still makes the agent record who asked.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: agent-writes-need-prior-approval
+  labels:
+    app.kubernetes.io/part-of: governing-agents-demo
+    demo.pass: who
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments"]
+        operations: ["UPDATE"]
+
+  matchConditions:
+    - name: only-the-agent
+      expression: >-
+        request.userInfo.username.endsWith(":incident-agent")
+
+  validations:
+    # oldObject, never object. That one word is the whole control.
+    - expression: >-
+        has(oldObject.metadata.annotations) &&
+        'ai.governance/approved-by' in oldObject.metadata.annotations &&
+        oldObject.metadata.annotations['ai.governance/approved-by'] != ''
+      message: >-
+        no human has approved agent changes to this workload. The
+        'ai.governance/approved-by' annotation must already be on the deployment
+        before the agent's request arrives.

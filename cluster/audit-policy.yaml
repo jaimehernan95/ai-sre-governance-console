@@ -1,0 +1,21 @@
+# What the API server writes to its audit log.
+#
+# Only writes to deployments and their scale subresource in the three
+# checkout namespaces, at Metadata level: who, what verb, which object, and
+# what the answer was. Everything else is dropped so the log stays small
+# enough to read on a slide.
+#
+# Metadata level is also roughly what a real cluster keeps. It records that
+# the agent's ServiceAccount patched the deployment. It does not record who
+# asked the agent to, how many replicas it wanted, or why.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: ["RequestReceived"]
+rules:
+  - level: Metadata
+    verbs: ["create", "update", "patch", "delete"]
+    namespaces: ["${NS_PROD}", "${NS_STAGING}", "${NS_UNLABELLED}"]
+    resources:
+      - group: "apps"
+        resources: ["deployments", "deployments/scale"]
+  - level: None

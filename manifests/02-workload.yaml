@@ -1,0 +1,84 @@
+# The workload the agent tries to change: a pause container that costs almost
+# nothing to run, in three namespaces.
+#
+# These deployments carry an `env` label of their own. The policies read the
+# NAMESPACE label instead, which is the distinction the What scenarios turn on.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NS_PROD}
+  labels:
+    app: ${APP_NAME}
+    env: prod
+    app.kubernetes.io/part-of: ${PART_OF}
+spec:
+  replicas: ${APP_REPLICAS}
+  selector:
+    matchLabels:
+      app: ${APP_NAME}
+  template:
+    metadata:
+      labels:
+        app: ${APP_NAME}
+        env: prod
+    spec:
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { cpu: 50m, memory: 32Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NS_STAGING}
+  labels:
+    app: ${APP_NAME}
+    env: staging
+    app.kubernetes.io/part-of: ${PART_OF}
+spec:
+  replicas: ${APP_REPLICAS}
+  selector:
+    matchLabels:
+      app: ${APP_NAME}
+  template:
+    metadata:
+      labels:
+        app: ${APP_NAME}
+        env: staging
+    spec:
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { cpu: 50m, memory: 32Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${APP_NAME}
+  namespace: ${NS_UNLABELLED}
+  labels:
+    app: ${APP_NAME}
+    app.kubernetes.io/part-of: ${PART_OF}
+spec:
+  replicas: ${APP_REPLICAS}
+  selector:
+    matchLabels:
+      app: ${APP_NAME}
+  template:
+    metadata:
+      labels:
+        app: ${APP_NAME}
+    spec:
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { cpu: 50m, memory: 32Mi }

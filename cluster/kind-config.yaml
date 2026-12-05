@@ -1,0 +1,52 @@
+# The local cluster this demo creates.
+#
+# Two things here beyond a default kind cluster:
+#
+#   1. Port mappings, so http://localhost:16686 reaches Jaeger with no
+#      port-forward. The Jaeger NodePort service listens on 30686 and 30318.
+#
+#   2. API server audit logging. Run 0 asks "what does the cluster remember
+#      about what the agent just did?", and the honest answer is the audit
+#      log, so it has to be switched on. The policy it uses is
+#      cluster/audit-policy.yaml, and it records only writes to the checkout
+#      deployments, so the log stays readable.
+#
+# Read the log with ./scripts/audit-log.sh
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ${CLUSTER_NAME}
+nodes:
+  - role: control-plane
+    extraMounts:
+      # Under $HOME on purpose: see AUDIT_DIR in scripts/lib/common.sh.
+      - hostPath: ${AUDIT_DIR}
+        containerPath: /etc/kubernetes/audit
+        readOnly: true
+    extraPortMappings:
+      - containerPort: 30686
+        hostPort: ${JAEGER_UI_PORT}
+        protocol: TCP
+      - containerPort: 30318
+        hostPort: ${OTLP_HTTP_PORT}
+        protocol: TCP
+    kubeadmConfigPatches:
+      - |
+        kind: ClusterConfiguration
+        apiServer:
+          # kind writes kubeadm v1beta3 for this node version, where
+          # extraArgs is a map.
+          extraArgs:
+            audit-policy-file: /etc/kubernetes/audit/audit-policy.yaml
+            audit-log-path: /var/log/kubernetes/audit.log
+            audit-log-maxsize: "50"
+          extraVolumes:
+            - name: audit-policy
+              hostPath: /etc/kubernetes/audit
+              mountPath: /etc/kubernetes/audit
+              readOnly: true
+              pathType: DirectoryOrCreate
+            - name: audit-log
+              hostPath: /var/log/kubernetes
+              mountPath: /var/log/kubernetes
+              readOnly: false
+              pathType: DirectoryOrCreate

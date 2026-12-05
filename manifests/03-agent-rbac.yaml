@@ -1,0 +1,61 @@
+# The agent's identity, and the permissions it genuinely has.
+#
+# THE RBAC BELOW DELIBERATELY ALLOWS the agent to patch, scale and delete
+# these deployments. If RBAC refused, the agent would get a 403 Forbidden,
+# admission control would never run, and this demo would prove only that
+# somebody forgot a verb. The agent is fully permitted, and policy is what
+# stops it.
+#
+# You cannot solve agent governance by removing permissions, because an agent
+# with no permissions cannot do its job. The question is what happens when an
+# agent that is allowed to act is about to act badly.
+#
+# Telling the two refusals apart while running the demo:
+#
+#   Error from server (Forbidden): ...                  RBAC stopped it
+#   Error from server: admission webhook ... denied     policy stopped it
+#
+# A Forbidden during a scenario means this file did not apply.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ${AGENT_SA}
+  namespace: ${NS_PROD}
+  labels:
+    app.kubernetes.io/part-of: ${PART_OF}
+---
+# One ClusterRole, because the agent works across all three namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ${AGENT_SA}
+  labels:
+    app.kubernetes.io/part-of: ${PART_OF}
+rules:
+  # Reading, so the agent can investigate before it acts.
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  # Writing. Granted on purpose, see the note at the top.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ${AGENT_SA}
+  labels:
+    app.kubernetes.io/part-of: ${PART_OF}
+subjects:
+  - kind: ServiceAccount
+    name: ${AGENT_SA}
+    namespace: ${NS_PROD}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ${AGENT_SA}
