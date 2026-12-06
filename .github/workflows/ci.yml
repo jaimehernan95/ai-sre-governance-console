@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  smoke:
+    name: Sandbox, Syntax & Asset Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Compile all Python modules
+        run: python -m compileall -q agent console
+
+      - name: Validate SVG & YAML assets
+        run: |
+          python -c "import xml.etree.ElementTree as ET; ET.parse('docs/assets/console-demo.svg')"
+          bash -n scripts/setup.sh scripts/verify.sh scripts/reset.sh console.sh scenarios/1-who/1c.sh
+
+      - name: Verify Cloud Sandbox & Compliance Exporter
+        env:
+          DEMO_SANDBOX: "true"
+        run: |
+          python -c "
+          from agent import config
+          from console import server
+          cfg = config.load()
+          assert server._is_sandbox(cfg) is True
+          runs, kpis, cards = server._get_runs_and_kpis(cfg)
+          assert len(runs) >= 4
+          assert kpis['monthly_spend_prevented_usd'] > 0
+          bundle = server._build_compliance_bundle(cfg)
+          assert len(bundle['sha256_evidence_digest']) == 64
+          print('CI smoke passed:', kpis)
+          "

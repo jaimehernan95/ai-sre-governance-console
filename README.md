@@ -2,6 +2,7 @@
 
 **Human-in-the-Loop JIT Approvals, Policy Bypass Detection & FinOps Guardrails for Autonomous Kubernetes Agents**
 
+[![CI](https://github.com/jaimehernan95/ai-sre-governance-console/actions/workflows/ci.yml/badge.svg)](https://github.com/jaimehernan95/ai-sre-governance-console/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-zinc.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/jaimehernan95/ai-sre-governance-console)
